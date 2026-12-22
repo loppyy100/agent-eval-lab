@@ -1,0 +1,114 @@
+import unittest
+
+from agent_eval_lab.metrics import episode_metrics, summarise, wilson_interval
+from agent_eval_lab.models import Episode
+
+
+def make_episode(actions, valid=None, success=False, score=0.0, method="m1"):
+    valid = valid or [True] * len(actions)
+    return Episode.from_dict(
+        {
+            "episode_id": f"{method}-ep",
+            "task_id": "task-1",
+            "method": method,
+            "domain": "test",
+            "success": success,
+            "score": score,
+            "metadata": {"context_limit_tokens": 1000},
+            "steps": [
+                {
+                    "action": action,
+                    "valid": is_valid,
+                    "prompt_tokens": 100 * (index + 1),
+                    "completion_tokens": 10,
+                    "guidance_tokens": 5,
+                }
+                for index, (action, is_valid) in enumerate(zip(actions, valid))
+            ],
+        }
+    )
+
+
+class EpisodeMetricsTest(unittest.TestCase):
+    def test_invalid_and_token_metrics(self):
+        metrics = episode_metrics(
+            make_episode(["a", "b", "c"], valid=[True, False, True])
+        )
+        self.assertEqual(metrics.n_invalid, 1)
+        self.assertAlmostEqual(metrics.invalid_rate, 1 / 3)
+        self.assertEqual(metrics.prompt_tokens, 600)
+        self.assertEqual(metrics.total_tokens, 630)
+        self.assertEqual(metrics.guidance_tokens, 15)
+        self.assertAlmostEqual(metrics.context_pressure, 0.3)
+
+    def test_consecutive_run_is_a_loop(self):
+        metrics = episode_metrics(make_episode(["a", "a", "a", "b"]))
+        self.assertTrue(metrics.has_loop)
+        self.assertEqual(metrics.max_consecutive_repeat, 3)
+        self.assertEqual(metrics.loop_steps, 2)
+        self.assertEqual(metrics.redundant_steps, 2)
+
+    def test_period_two_cycle_needs_three_cycles(self):
+        two_cycles = episode_metrics(make_episode(["a", "b", "a", "b"]))
+        three_cycles = episode_metrics(
+            make_episode(["a", "b", "a", "b", "a", "b"])
+        )
+        self.assertFalse(two_cycles.has_loop)
+        self.assertTrue(three_cycles.has_loop)
+        self.assertEqual(three_cycles.loop_steps, 4)
+
+    def test_missing_tokens_are_not_treated_as_zero(self):
+        episode = Episode.from_dict(
+            {
+                "episode_id": "ep",
+                "task_id": "task",
+                "method": "m",
+                "domain": "d",
+                "steps": [
+                    {"action": "a", "valid": True, "prompt_tokens": 10},
+                    {"action": "b", "valid": True},
+                ],
+            }
+        )
+        metrics = episode_metrics(episode)
+        self.assertIsNone(metrics.prompt_tokens)
+        self.assertIsNone(metrics.total_tokens)
+        self.assertEqual(metrics.max_prompt_tokens, 10)
+
+    def test_unknown_validity_is_excluded_from_invalid_rate(self):
+        episode = Episode.from_dict(
+            {
+                "episode_id": "ep",
+                "task_id": "task",
+                "method": "m",
+                "domain": "d",
+                "steps": [
+                    {"action": "a", "valid": False},
+                    {"action": "b"},
+                ],
+            }
+        )
+        metrics = episode_metrics(episode)
+        self.assertEqual(metrics.invalid_rate, 1.0)
+        self.assertEqual(metrics.n_validity_unknown, 1)
+
+
+class SummaryTest(unittest.TestCase):
+    def test_wilson_interval_for_tiny_sample_is_wide(self):
+        interval = wilson_interval(1, 3)
+        self.assertLess(interval[0], 0.1)
+        self.assertGreater(interval[1], 0.7)
+
+    def test_summary_groups_by_method(self):
+        episodes = [
+            make_episode(["a"], success=True, score=1.0, method="good"),
+            make_episode(["a", "a", "a"], success=False, score=0.0, method="bad"),
+        ]
+        summary = summarise(episodes)
+        self.assertEqual(summary["good"]["success_rate"], 1.0)
+        self.assertEqual(summary["bad"]["loop_episode_rate"], 1.0)
+        self.assertIsNotNone(summary["good"]["success_rate_wilson_95ci"])
+
+
+if __name__ == "__main__":
+    unittest.main()
