@@ -92,6 +92,31 @@ class EpisodeMetricsTest(unittest.TestCase):
         self.assertEqual(metrics.invalid_rate, 1.0)
         self.assertEqual(metrics.n_validity_unknown, 1)
 
+    def test_same_actions_in_new_states_are_not_a_loop(self):
+        episode = Episode.from_dict({
+            "episode_id": "ep", "task_id": "t", "method": "m", "domain": "d",
+            "steps": [
+                {"action": action, "valid": True, "observation": f"page-{i}"}
+                for i, action in enumerate(["a", "b"] * 3)
+            ],
+        })
+        metrics = episode_metrics(episode)
+        self.assertFalse(metrics.has_loop)
+        self.assertEqual(metrics.state_action_repeats, 0)
+
+    def test_revisiting_same_state_and_action_is_flagged(self):
+        episode = Episode.from_dict({
+            "episode_id": "ep", "task_id": "t", "method": "m", "domain": "d",
+            "steps": [
+                {"action": "search[x]", "valid": True, "observation": "results"},
+                {"action": "click[y]", "valid": True, "observation": "item"},
+                {"action": "search[x]", "valid": True, "observation": "results"},
+            ],
+        })
+        metrics = episode_metrics(episode)
+        self.assertTrue(metrics.has_loop)
+        self.assertEqual(metrics.state_action_repeats, 1)
+
 
 class SummaryTest(unittest.TestCase):
     def test_wilson_interval_for_tiny_sample_is_wide(self):
