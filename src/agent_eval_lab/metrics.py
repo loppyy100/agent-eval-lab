@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import math
 import random
 import statistics
@@ -25,7 +26,7 @@ def _max_consecutive_repeat(actions: list[str]) -> int:
     return best
 
 
-def _cycle_indices(actions: list[str], max_period: int = 4) -> set[int]:
+def _cycle_indices(actions: list, max_period: int = 4) -> set[int]:
     """Indices in repetitions beyond the first cycle of a period-2..4 loop.
 
     A loop needs at least three full cycles, so an ordinary A-B-A-B
@@ -57,7 +58,7 @@ def _cycle_indices(actions: list[str], max_period: int = 4) -> set[int]:
     return flagged
 
 
-def _run_indices(actions: list[str], minimum_run: int = 3) -> set[int]:
+def _run_indices(actions: list, minimum_run: int = 3) -> set[int]:
     flagged: set[int] = set()
     start = 0
     for index in range(1, len(actions) + 1):
@@ -66,6 +67,18 @@ def _run_indices(actions: list[str], minimum_run: int = 3) -> set[int]:
                 flagged.update(range(start + 1, index))
             start = index
     return flagged
+
+
+def _state_action_keys(episode: Episode) -> list[tuple[str | None, str]]:
+    keys = []
+    for step in episode.steps:
+        digest = (
+            hashlib.sha256(step.observation.encode()).hexdigest()[:16]
+            if step.observation is not None
+            else None
+        )
+        keys.append((digest, step.action))
+    return keys
 
 
 @dataclass(frozen=True)
@@ -86,6 +99,7 @@ class EpisodeMetrics:
     max_consecutive_repeat: int
     has_loop: bool
     loop_steps: int
+    state_action_repeats: int
     redundant_steps: int
     redundant_step_rate: float
     prompt_tokens: int | None
@@ -108,7 +122,16 @@ def episode_metrics(episode: Episode) -> EpisodeMetrics:
     n_unknown = n_steps - n_valid - n_invalid
     judged = n_valid + n_invalid
 
-    loop_indices = _run_indices(actions) | _cycle_indices(actions)
+    keys = _state_action_keys(episode)
+    seen: set[tuple[str, str]] = set()
+    state_repeats: set[int] = set()
+    for index, (digest, action) in enumerate(keys):
+        if digest is None:
+            continue
+        if (digest, action) in seen:
+            state_repeats.add(index)
+        seen.add((digest, action))
+    loop_indices = _run_indices(keys) | _cycle_indices(keys) | state_repeats
     invalid_indices = {
         index for index, step in enumerate(episode.steps) if step.valid is False
     }
@@ -164,6 +187,7 @@ def episode_metrics(episode: Episode) -> EpisodeMetrics:
         max_consecutive_repeat=_max_consecutive_repeat(actions),
         has_loop=bool(loop_indices),
         loop_steps=len(loop_indices),
+        state_action_repeats=len(state_repeats),
         redundant_steps=len(redundant),
         redundant_step_rate=len(redundant) / n_steps,
         prompt_tokens=prompt_tokens,
