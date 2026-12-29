@@ -13,7 +13,12 @@ early. Reporting the components separately makes those trade-offs visible.
 - **Repeat action rate** is `1 - unique_actions / steps`.
 - **Loop** means either the same action at least three times consecutively, or
   a period-2 to period-4 action cycle repeated at least three times. A single
-  A-B-A-B backtrack is therefore not called a loop.
+  A-B-A-B backtrack is therefore not called a loop. When a step reports an
+  `observation`, loop detection uses the (observation hash, action) pair, so
+  repeating an action in a new state is progress, not a loop, while revisiting
+  the same state and taking the same action again is flagged in
+  `state_action_repeats`. Steps without an observation fall back to the
+  action alone.
 - **Loop steps** counts steps after the first occurrence/cycle in a detected
   loop.
 - **Redundant steps** is the union of invalid steps, immediate repeats, and
@@ -57,8 +62,9 @@ not happen silently.
 
 ## Known limitations
 
-- Action-string equality cannot tell whether two differently worded actions
-  visited the same state. State-aware loop detection is on the roadmap.
+- Differently worded observations of the same state hash differently, so
+  state-aware detection can miss a revisit; identical observation text is
+  treated as the same state.
 - Token counts are only as trustworthy as the harness that logged them.
 - Success and score comparability across domains is the benchmark's claim, not
   this tool's. Group by domain before averaging unlike tasks.
