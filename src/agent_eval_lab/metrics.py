@@ -221,6 +221,54 @@ def wilson_interval(successes: int, trials: int, z: float = 1.959964) -> list[fl
     return [max(0.0, centre - margin), min(1.0, centre + margin)]
 
 
+def failure_labels(episode: Episode) -> list[str]:
+    """Observable failure labels for one episode; they stack.
+
+    Only an episode judged unsuccessful (``success is False``) is
+    labelled: successful and unjudged episodes return ``[]``. A failed
+    episode with no invalid action, loop, context pressure or
+    no-progress signal is labelled ``wrong_final_answer``.
+    """
+    if episode.success is not False:
+        return []
+    labels: list[str] = []
+    if n_invalid(episode):
+        labels.append("invalid_action")
+    if has_loop(episode):
+        labels.append("loop")
+    pressure = context_pressure(episode)
+    if pressure is not None and pressure >= 0.9:
+        labels.append("context_pressure")
+    if episode.n_steps and redundant_steps(episode) * 2 >= episode.n_steps:
+        labels.append("no_progress")
+    if not labels:
+        labels.append("wrong_final_answer")
+    return labels
+
+
+def failure_taxonomy(episodes: Iterable[Episode]) -> dict[str, int]:
+    """Count episodes per failure label; labels stack.
+
+    All five labels are always present, even at zero. Because labels
+    stack, the counts can sum to more than the number of failed
+    episodes; successful and unjudged episodes contribute nothing.
+    """
+    taxonomy = {
+        label: 0
+        for label in (
+            "invalid_action",
+            "loop",
+            "context_pressure",
+            "no_progress",
+            "wrong_final_answer",
+        )
+    }
+    for episode in episodes:
+        for label in failure_labels(episode):
+            taxonomy[label] += 1
+    return taxonomy
+
+
 def bootstrap_mean_interval(
     values: list[float], *, seed: int = 20261222, resamples: int = 2000
 ) -> list[float] | None:

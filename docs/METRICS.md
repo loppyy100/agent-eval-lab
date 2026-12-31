@@ -33,6 +33,25 @@ early. Reporting the components separately makes those trade-offs visible.
 - **Context pressure** is the largest reported prompt divided by
   `metadata.context_limit_tokens`, when both are available.
 
+## Failure taxonomy
+
+`failure_labels(episode)` labels only episodes judged unsuccessful
+(`success is False`); successful and unjudged episodes get no labels.
+Labels stack, so one failed episode can carry several:
+
+- **invalid_action**: at least one invalid step.
+- **loop**: the episode has a loop (see above).
+- **context_pressure**: context pressure is at least 0.90 of a known
+  context limit.
+- **no_progress**: at least half of the steps are redundant.
+- **wrong_final_answer**: none of the above applies; the trajectory
+  looks clean, yet the episode still failed.
+
+`failure_taxonomy(episodes)` counts episodes per label. All five
+labels are always present, even at zero, and because labels stack the
+counts can sum to more than the number of failed episodes. Labels
+describe observable symptoms, not proven causes.
+
 ## Aggregate metrics
 
 - Success rate uses only episodes with known success.

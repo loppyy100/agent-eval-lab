@@ -107,12 +107,12 @@ evaluation data are included.
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
-14 tests, standard library only.
+17 tests, standard library only.
 
 ## Roadmap
 
 Built in small daily slices, each with tests and a definition of done:
-[docs/ROADMAP.md](docs/ROADMAP.md).  State-aware loop detection is in; next is a failure taxonomy.
+[docs/ROADMAP.md](docs/ROADMAP.md).  Failure taxonomy is in; next is repeated-run support.
 
 ## Status
 

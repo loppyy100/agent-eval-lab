@@ -1,6 +1,12 @@
 import unittest
 
-from agent_eval_lab.metrics import episode_metrics, summarise, wilson_interval
+from agent_eval_lab.metrics import (
+    episode_metrics,
+    failure_labels,
+    failure_taxonomy,
+    summarise,
+    wilson_interval,
+)
 from agent_eval_lab.models import Episode
 
 
@@ -133,6 +139,53 @@ class SummaryTest(unittest.TestCase):
         self.assertEqual(summary["good"]["success_rate"], 1.0)
         self.assertEqual(summary["bad"]["loop_episode_rate"], 1.0)
         self.assertIsNotNone(summary["good"]["success_rate_wilson_95ci"])
+
+
+class FailureTaxonomyTest(unittest.TestCase):
+    def test_failure_labels_stack(self) -> None:
+        episode = make_episode(
+            ["search"] * 10,
+            valid=[False] + [True] * 9,
+        )
+        self.assertEqual(
+            failure_labels(episode),
+            ["invalid_action", "loop", "context_pressure", "no_progress"],
+        )
+
+    def test_failure_labels_only_for_failed_episodes(self) -> None:
+        clean_failure = make_episode(["search", "open", "answer"])
+        self.assertEqual(
+            failure_labels(clean_failure), ["wrong_final_answer"]
+        )
+        messy = ["search"] * 10
+        valid = [False] + [True] * 9
+        self.assertEqual(
+            failure_labels(make_episode(messy, valid=valid, success=True)), []
+        )
+        self.assertEqual(
+            failure_labels(make_episode(messy, valid=valid, success=None)), []
+        )
+
+    def test_failure_taxonomy_counts_stacked_labels(self) -> None:
+        episodes = [
+            make_episode(["search"] * 10, valid=[False] + [True] * 9),
+            make_episode(["search", "open", "answer"]),
+            make_episode(
+                ["search"] * 10,
+                valid=[False] + [True] * 9,
+                success=True,
+            ),
+        ]
+        self.assertEqual(
+            failure_taxonomy(episodes),
+            {
+                "invalid_action": 1,
+                "loop": 1,
+                "context_pressure": 1,
+                "no_progress": 1,
+                "wrong_final_answer": 1,
+            },
+        )
 
 
 if __name__ == "__main__":
