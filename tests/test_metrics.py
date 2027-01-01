@@ -183,9 +183,22 @@ class FailureTaxonomyTest(unittest.TestCase):
                 "loop": 1,
                 "context_pressure": 1,
                 "no_progress": 1,
+                "budget_exhausted": 0,
                 "wrong_final_answer": 1,
             },
         )
+
+    def test_budget_exhausted_when_steps_reach_budget(self) -> None:
+        episode = make_episode(["search", "open", "back"])
+        episode.metadata["step_budget"] = 3
+        self.assertEqual(failure_labels(episode), ["budget_exhausted"])
+
+    def test_no_budget_label_below_budget_or_without_metadata(self) -> None:
+        below = make_episode(["search", "finish[wrong]"])
+        below.metadata["call_budget"] = 20
+        self.assertEqual(failure_labels(below), ["wrong_final_answer"])
+        no_budget = make_episode(["search", "finish[wrong]"])
+        self.assertEqual(failure_labels(no_budget), ["wrong_final_answer"])
 
 
 if __name__ == "__main__":

@@ -44,10 +44,14 @@ Labels stack, so one failed episode can carry several:
 - **context_pressure**: context pressure is at least 0.90 of a known
   context limit.
 - **no_progress**: at least half of the steps are redundant.
+- **budget_exhausted**: the episode used its whole step/call budget
+  (`metadata.step_budget`, `max_steps`, or `call_budget`) without
+  succeeding, so it never committed in time. With no budget in the
+  metadata this label is never guessed.
 - **wrong_final_answer**: none of the above applies; the trajectory
   looks clean, yet the episode still failed.
 
-`failure_taxonomy(episodes)` counts episodes per label. All five
+`failure_taxonomy(episodes)` counts episodes per label. All six
 labels are always present, even at zero, and because labels stack the
 counts can sum to more than the number of failed episodes. Labels
 describe observable symptoms, not proven causes.

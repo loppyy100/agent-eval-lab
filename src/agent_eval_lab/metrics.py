@@ -226,21 +226,38 @@ def failure_labels(episode: Episode) -> list[str]:
 
     Only an episode judged unsuccessful (``success is False``) is
     labelled: successful and unjudged episodes return ``[]``. A failed
-    episode with no invalid action, loop, context pressure or
-    no-progress signal is labelled ``wrong_final_answer``.
+    episode with no invalid action, loop, context pressure,
+    no-progress or budget-exhausted signal is labelled
+    ``wrong_final_answer``. The budget signal only fires when the
+    episode metadata carries a positive integer ``step_budget``,
+    ``max_steps`` or ``call_budget`` and the episode used it all;
+    with no budget in the metadata it is never guessed.
     """
     if episode.success is not False:
         return []
     labels: list[str] = []
-    if n_invalid(episode):
-        labels.append("invalid_action")
-    if has_loop(episode):
-        labels.append("loop")
-    pressure = context_pressure(episode)
-    if pressure is not None and pressure >= 0.9:
-        labels.append("context_pressure")
-    if episode.n_steps and redundant_steps(episode) * 2 >= episode.n_steps:
-        labels.append("no_progress")
+    if episode.steps:
+        metrics = episode_metrics(episode)
+        if metrics.n_invalid:
+            labels.append("invalid_action")
+        if metrics.has_loop:
+            labels.append("loop")
+        if metrics.context_pressure is not None and metrics.context_pressure >= 0.9:
+            labels.append("context_pressure")
+        if metrics.redundant_steps * 2 >= metrics.n_steps:
+            labels.append("no_progress")
+    budget = next(
+        (
+            episode.metadata[key]
+            for key in ("step_budget", "max_steps", "call_budget")
+            if isinstance(episode.metadata.get(key), int)
+            and not isinstance(episode.metadata.get(key), bool)
+            and episode.metadata[key] > 0
+        ),
+        None,
+    )
+    if budget is not None and len(episode.steps) >= budget:
+        labels.append("budget_exhausted")
     if not labels:
         labels.append("wrong_final_answer")
     return labels
@@ -249,7 +266,7 @@ def failure_labels(episode: Episode) -> list[str]:
 def failure_taxonomy(episodes: Iterable[Episode]) -> dict[str, int]:
     """Count episodes per failure label; labels stack.
 
-    All five labels are always present, even at zero. Because labels
+    All six labels are always present, even at zero. Because labels
     stack, the counts can sum to more than the number of failed
     episodes; successful and unjudged episodes contribute nothing.
     """
@@ -260,6 +277,7 @@ def failure_taxonomy(episodes: Iterable[Episode]) -> dict[str, int]:
             "loop",
             "context_pressure",
             "no_progress",
+            "budget_exhausted",
             "wrong_final_answer",
         )
     }

@@ -107,7 +107,7 @@ evaluation data are included.
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
-17 tests, standard library only.
+19 tests, standard library only.
 
 ## Roadmap
 
