@@ -89,6 +89,9 @@ Paired comparison between two methods on shared `task_id` values: score
 wins/losses/ties, paired deltas for steps, invalid rate, tokens, and
 redundant steps, plus an exact McNemar test over discordant success pairs.
 
+- `generalisation_gap`: seen-task success rate minus unseen-task success rate, from explicit seen/unseen metadata only; unknown is never guessed.
+- `budget_exhausted`: failure label for episodes that ran out of call/step budget before answering.
+
 Full definitions and limitations: [docs/METRICS.md](docs/METRICS.md).
 
 ## Example data provenance
