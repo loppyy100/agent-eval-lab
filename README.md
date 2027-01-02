@@ -117,6 +117,10 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 Built in small daily slices, each with tests and a definition of done:
 [docs/ROADMAP.md](docs/ROADMAP.md).  Failure taxonomy is in; next is repeated-run support.
 
+## Contributing
+
+Run the tests with `PYTHONPATH=src python3 -m unittest discover -s tests -v` before opening a pull request. New metrics or failure labels need tests covering their definitions, and this README should be updated in the same change.
+
 ## Status
 
 v0.1.0 — first slice. The schema and metric definitions are the stable part;
