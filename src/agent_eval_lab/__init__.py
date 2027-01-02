@@ -6,6 +6,7 @@ from .metrics import (
     episode_metrics,
     failure_labels,
     failure_taxonomy,
+    generalisation_gap,
     summarise,
 )
 from .models import Episode, Step
@@ -17,6 +18,7 @@ __all__ = [
     "episode_metrics",
     "failure_labels",
     "failure_taxonomy",
+    "generalisation_gap",
     "load_jsonl",
     "summarise",
 ]

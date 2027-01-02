@@ -71,6 +71,18 @@ describe observable symptoms, not proven causes.
   token data by the number of successes. It is undefined when there are no
   successes, rather than being reported as zero or infinity.
 
+## Generalisation gap
+
+`generalisation_gap` reports success rates on seen and unseen tasks
+separately, plus the gap between them (seen minus unseen). An episode
+counts as seen or unseen only when its metadata says so explicitly
+(`seen` true/false, or `split` of "seen"/"unseen"). Anything else is
+reported as unknown and excluded from both rates, never guessed.
+Unjudged episodes stay out of the rates, and the gap is null when
+either side has no judged episodes. A pilot on familiar tasks is a
+smoke test, not proof of generalisation; this makes the difference a
+number instead of a vibe.
+
 ## Paired comparison
 
 `compare` pairs baseline and candidate episodes by `task_id`. Pairing matters:

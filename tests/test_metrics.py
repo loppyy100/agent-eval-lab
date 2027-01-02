@@ -203,3 +203,61 @@ class FailureTaxonomyTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GeneralisationGapTest(unittest.TestCase):
+    def _episode(self, episode_id, success, metadata):
+        return Episode.from_dict(
+            {
+                "episode_id": episode_id,
+                "task_id": episode_id,
+                "method": "m",
+                "domain": "d",
+                "success": success,
+                "metadata": metadata,
+                "steps": [{"action": "a", "valid": True}],
+            }
+        )
+
+    def test_gap_arithmetic(self):
+        from agent_eval_lab.metrics import generalisation_gap
+
+        result = generalisation_gap(
+            [
+                self._episode("s1", True, {"seen": True}),
+                self._episode("s2", True, {"split": "seen"}),
+                self._episode("u1", True, {"seen": False}),
+                self._episode("u2", False, {"split": "unseen"}),
+            ]
+        )
+        self.assertEqual(result["seen"]["success_rate"], 1.0)
+        self.assertEqual(result["unseen"]["success_rate"], 0.5)
+        self.assertEqual(result["gap"], 0.5)
+
+    def test_unknown_never_guessed(self):
+        from agent_eval_lab.metrics import generalisation_gap
+
+        result = generalisation_gap(
+            [
+                self._episode("a", True, {}),
+                self._episode("b", False, {"split": "train"}),
+                self._episode("c", True, {"seen": "yes"}),
+            ]
+        )
+        self.assertEqual(result["unknown"]["episodes"], 3)
+        self.assertEqual(result["seen"]["judged"], 0)
+        self.assertIsNone(result["gap"])
+
+    def test_unjudged_excluded(self):
+        from agent_eval_lab.metrics import generalisation_gap
+
+        result = generalisation_gap(
+            [
+                self._episode("s1", None, {"seen": True}),
+                self._episode("u1", True, {"seen": False}),
+            ]
+        )
+        self.assertEqual(result["seen"]["episodes"], 1)
+        self.assertEqual(result["seen"]["judged"], 0)
+        self.assertIsNone(result["seen"]["success_rate"])
+        self.assertIsNone(result["gap"])

@@ -406,3 +406,56 @@ def failure_counts(episodes: list[Episode]) -> dict[str, int]:
             if step.error:
                 counts[f"error:{step.error}"] += 1
     return dict(sorted(counts.items()))
+
+
+def _split_label(episode: Episode) -> str:
+    seen = episode.metadata.get("seen")
+    if seen is True:
+        return "seen"
+    if seen is False:
+        return "unseen"
+    split = episode.metadata.get("split")
+    if split in ("seen", "unseen"):
+        return split
+    return "unknown"
+
+
+def generalisation_gap(episodes: Iterable[Episode]) -> dict:
+    """Seen-vs-unseen success gap, from explicit metadata only.
+
+    An episode counts as seen or unseen only when its metadata says so
+    (``seen`` true/false, or ``split`` of "seen"/"unseen"). Anything
+    else is reported as unknown and excluded from both rates, never
+    guessed. Unjudged episodes (success is None) stay out of the rates.
+    ``gap`` is the seen rate minus the unseen rate, or None when either
+    side has no judged episodes.
+    """
+    counts = {
+        label: {"judged": 0, "successes": 0, "episodes": 0}
+        for label in ("seen", "unseen", "unknown")
+    }
+    for episode in episodes:
+        bucket = counts[_split_label(episode)]
+        bucket["episodes"] += 1
+        if episode.success is not None:
+            bucket["judged"] += 1
+            bucket["successes"] += int(episode.success)
+    rates = {
+        label: (
+            counts[label]["successes"] / counts[label]["judged"]
+            if counts[label]["judged"]
+            else None
+        )
+        for label in counts
+    }
+    gap = (
+        rates["seen"] - rates["unseen"]
+        if rates["seen"] is not None and rates["unseen"] is not None
+        else None
+    )
+    return {
+        "seen": {**counts["seen"], "success_rate": rates["seen"]},
+        "unseen": {**counts["unseen"], "success_rate": rates["unseen"]},
+        "unknown": {**counts["unknown"], "success_rate": rates["unknown"]},
+        "gap": gap,
+    }
